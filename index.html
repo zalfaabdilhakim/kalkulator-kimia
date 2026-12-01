@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kalkulator Pengenceran Larutan — M₁V₁ = M₂V₂</title>
+<title>Kalkulator Kimia — Pengenceran &amp; Normalitas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
@@ -244,6 +244,25 @@
   .legend .s { color: var(--green); } .legend .s::before { background: var(--green); }
   .legend .p { color: var(--purple-l); } .legend .p::before { background: var(--purple); }
 
+  [hidden] { display: none !important; }
+
+  /* ---------- tab ---------- */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 4px 24px; }
+  .tabs .tbtn { font-size: 11px; padding: 16px 6px; }
+
+  /* ---------- normalitas ---------- */
+  .targets.nmodes { grid-template-columns: repeat(3, 1fr); }
+  .nmodes .tbtn { font-size: 9px; }
+  .preset { margin-bottom: 24px; }
+  .row .ustatic {
+    font-family: var(--font-body);
+    font-size: 21px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .formula .f2 { display: inline-block; margin-top: 10px; font-size: .75em; color: var(--purple-l); text-shadow: none; }
+  .note { margin-top: 20px; color: var(--muted); font-size: 19px; border-top: 2px dashed var(--line); padding-top: 14px; }
+
   footer { text-align: center; color: var(--muted); font-size: 19px; margin-top: 26px; }
 
   @media (max-width: 520px) {
@@ -259,11 +278,16 @@
 
   <header>
     <span class="badge">LAB LEVEL 01</span>
-    <h1>KALKULATOR<br><span class="g">PENGENCERAN</span> LARUTAN</h1>
-    <p class="sub">Pilih variabel yang ingin dicari, isi sisanya, dan hasil muncul otomatis.</p>
+    <h1>KALKULATOR<br><span class="g">LARUTAN</span> KIMIA</h1>
+    <p class="sub">Pengenceran (M₁V₁ = M₂V₂) dan normalitas. Hasil muncul otomatis.</p>
   </header>
 
-  <section class="pbox">
+  <div class="tabs" role="group" aria-label="Pilih kalkulator">
+    <button type="button" class="tbtn active" data-tab="dil" aria-pressed="true">PENGENCERAN</button>
+    <button type="button" class="tbtn" data-tab="nor" aria-pressed="false">NORMALITAS</button>
+  </div>
+
+  <section class="pbox" id="dil-form">
     <div class="formula">M<sub>1</sub> × V<sub>1</sub> = M<sub>2</sub> × V<sub>2</sub></div>
 
     <span class="label-pixel">CARI VARIABEL</span>
@@ -278,7 +302,7 @@
     </div>
   </section>
 
-  <section class="pbox result-box" aria-live="polite">
+  <section class="pbox result-box" id="dil-result" aria-live="polite">
     <span class="label-pixel">HASIL</span>
     <div class="big" id="big">—</div>
     <div id="msg"></div>
@@ -297,7 +321,35 @@
     </div>
   </section>
 
-  <footer>M = molaritas (mol/L) &nbsp;•&nbsp; 1 = larutan stok &nbsp;•&nbsp; 2 = larutan hasil pengenceran</footer>
+  <!-- ================= PANEL NORMALITAS ================= -->
+  <section class="pbox" id="nor-form" hidden>
+    <div class="formula">N = M × z<br><span class="f2">N = (g × z) / (Mr × V)</span></div>
+
+    <span class="label-pixel">MODE HITUNG</span>
+    <div class="targets nmodes" id="n-modes" role="group" aria-label="Pilih mode perhitungan normalitas"></div>
+
+    <span class="label-pixel">SENYAWA (OPSIONAL)</span>
+    <div class="preset"><select id="n-compound" aria-label="Pilih senyawa untuk mengisi Mr dan valensi otomatis"></select></div>
+
+    <span class="label-pixel">MASUKKAN DATA</span>
+    <div id="n-rows"></div>
+
+    <div class="actions">
+      <button class="btn" id="n-example" type="button">CONTOH</button>
+      <button class="btn alt" id="n-reset" type="button">RESET</button>
+    </div>
+
+    <p class="note">z = valensi, yaitu jumlah ekuivalen per mol (jumlah H⁺ atau OH⁻ pada reaksi asam-basa; untuk redoks, jumlah elektron yang terlibat). Untuk pengenceran normalitas (N₁V₁ = N₂V₂), pakai tab Pengenceran dan isi nilai N pada kolom M.</p>
+  </section>
+
+  <section class="pbox result-box" id="nor-result" aria-live="polite" hidden>
+    <span class="label-pixel">HASIL</span>
+    <div class="big" id="n-big">—</div>
+    <div id="n-msg"></div>
+    <div class="steps" id="n-steps"></div>
+  </section>
+
+  <footer>M = molaritas (mol/L) &nbsp;•&nbsp; N = normalitas (grek/L) &nbsp;•&nbsp; z = valensi &nbsp;•&nbsp; 1 = stok, 2 = hasil</footer>
 </main>
 
 <script>
@@ -500,6 +552,208 @@
   });
 
   renderTargets(); renderRows(); calc();
+
+  // ================= NORMALITAS =================
+  const COMPOUNDS = {
+    '':      { name: '— pilih senyawa —' },
+    HCl:     { name: 'HCl (z = 1)',     mr: 36.46,  val: 1 },
+    HNO3:    { name: 'HNO₃ (z = 1)',    mr: 63.01,  val: 1 },
+    CH3COOH: { name: 'CH₃COOH (z = 1)', mr: 60.05,  val: 1 },
+    H2SO4:   { name: 'H₂SO₄ (z = 2)',   mr: 98.08,  val: 2 },
+    H3PO4:   { name: 'H₃PO₄ (z = 3)',   mr: 97.99,  val: 3 },
+    NaOH:    { name: 'NaOH (z = 1)',    mr: 40.00,  val: 1 },
+    KOH:     { name: 'KOH (z = 1)',     mr: 56.11,  val: 1 },
+    CaOH2:   { name: 'Ca(OH)₂ (z = 2)', mr: 74.09,  val: 2 },
+    Na2CO3:  { name: 'Na₂CO₃ (z = 2)',  mr: 105.99, val: 2 }
+  };
+  const NF = {
+    g:   { sym: 'g',  name: 'Massa zat terlarut',                 units: { g: 1, mg: 1e-3, kg: 1000 } },
+    mr:  { sym: 'Mr', name: 'Massa molekul relatif (Mr)',         fixed: 'g/mol' },
+    val: { sym: 'z',  name: 'Valensi / ekuivalen per mol (z)',    fixed: 'grek/mol', int: true },
+    vol: { sym: 'V',  name: 'Volume larutan',                     units: { mL: 1, L: 1000 } },
+    M:   { sym: 'M',  name: 'Molaritas',                          units: { M: 1, mM: 1e-3 } },
+    N:   { sym: 'N',  name: 'Normalitas',                         units: { N: 1, mN: 1e-3 } }
+  };
+  const NMODES = {
+    massa: ['g', 'mr', 'val', 'vol'],
+    m2n:   ['M', 'val'],
+    n2m:   ['N', 'val']
+  };
+  const nDefaultUnits = () => ({ g: 'g', vol: 'mL', M: 'M', N: 'N' });
+  const nEmptyValues = () => ({ g: '', mr: '', val: '', vol: '', M: '', N: '' });
+  const nstate = { mode: 'massa', values: nEmptyValues(), units: nDefaultUnits() };
+
+  const nRowsEl = $('n-rows'), cSel = $('n-compound');
+
+  Object.keys(COMPOUNDS).forEach((k) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = COMPOUNDS[k].name;
+    cSel.appendChild(o);
+  });
+  cSel.addEventListener('change', () => {
+    const c = COMPOUNDS[cSel.value];
+    if (c && c.mr) {
+      nstate.values.mr = String(c.mr).replace('.', ',');
+      nstate.values.val = String(c.val);
+    }
+    renderNRows(); ncalc();
+  });
+
+  function renderNModes() {
+    const el = $('n-modes');
+    el.innerHTML = '';
+    [['massa', 'MASSA→N'], ['m2n', 'M→N'], ['n2m', 'N→M']].forEach(([k, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tbtn' + (k === nstate.mode ? ' active' : '');
+      b.textContent = label;
+      b.setAttribute('aria-pressed', k === nstate.mode);
+      b.addEventListener('click', () => { nstate.mode = k; renderNModes(); renderNRows(); ncalc(); });
+      el.appendChild(b);
+    });
+  }
+
+  function renderNRows() {
+    nRowsEl.innerHTML = '';
+    NMODES[nstate.mode].forEach((k) => {
+      const f = NF[k];
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const v = document.createElement('div');
+      v.className = 'var'; v.textContent = f.sym;
+
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off';
+      inp.id = 'nin-' + k; inp.placeholder = '0';
+      inp.value = nstate.values[k];
+      inp.setAttribute('aria-label', f.name);
+      inp.addEventListener('input', () => {
+        nstate.values[k] = inp.value;
+        if (k === 'mr' || k === 'val') cSel.value = '';
+        ncalc();
+      });
+
+      let unitEl;
+      if (f.units) {
+        unitEl = document.createElement('select');
+        unitEl.setAttribute('aria-label', 'Satuan ' + f.name);
+        Object.keys(f.units).forEach((u) => {
+          const o = document.createElement('option');
+          o.value = u; o.textContent = u;
+          if (u === nstate.units[k]) o.selected = true;
+          unitEl.appendChild(o);
+        });
+        unitEl.addEventListener('change', () => { nstate.units[k] = unitEl.value; ncalc(); });
+      } else {
+        unitEl = document.createElement('div');
+        unitEl.className = 'ustatic'; unitEl.textContent = f.fixed;
+      }
+
+      const d = document.createElement('div');
+      d.className = 'desc'; d.textContent = f.name;
+
+      row.append(v, inp, unitEl, d);
+      nRowsEl.appendChild(row);
+    });
+  }
+
+  function nMsg(text, cls) {
+    $('n-msg').innerHTML = text ? `<div class="msg ${cls || ''}">${text}</div>` : '';
+  }
+  function nSteps(list, note) {
+    $('n-steps').innerHTML =
+      list.map((s, i) => `<div><span class="k">${i + 1}</span>${s}</div>`).join('') +
+      (note ? `<div style="color:var(--muted);font-size:19px">${note}</div>` : '');
+  }
+
+  function ncalc() {
+    const keys = NMODES[nstate.mode];
+    const b = {};
+    let missing = false, invalid = false;
+
+    keys.forEach((k) => {
+      const raw = nstate.values[k];
+      if (String(raw).trim() === '') { missing = true; return; }
+      const n = parse(raw);
+      if (isNaN(n) || n <= 0 || (NF[k].int && !Number.isInteger(n))) { invalid = true; return; }
+      b[k] = NF[k].units ? n * NF[k].units[nstate.units[k]] : n;
+    });
+
+    $('n-steps').innerHTML = '';
+    if (invalid) {
+      $('n-big').textContent = '—';
+      nMsg('Nilai harus berupa angka positif, dan z harus bilangan bulat ≥ 1.', 'err');
+      return;
+    }
+    if (missing) {
+      $('n-big').textContent = '—';
+      nMsg('Lengkapi semua kolom untuk melihat hasil.', '');
+      return;
+    }
+
+    if (nstate.mode === 'massa') {
+      const mol = b.g / b.mr;
+      const grek = mol * b.val;
+      const VL = b.vol / 1000;
+      const N = grek / VL;
+      const M = mol / VL;
+      $('n-big').innerHTML = `N = ${fmt(N)} <small>N</small>`;
+      nMsg(`Setara dengan molaritas <b>${fmt(M)} M</b> (${fmt(mol)} mol, ${fmt(grek)} grek dalam ${fmt(VL)} L).`, 'ok');
+      nSteps([
+        `mol = g / Mr = ${fmt(b.g)} / ${fmt(b.mr)} = ${fmt(mol)} mol`,
+        `grek = mol × z = ${fmt(mol)} × ${fmt(b.val)} = ${fmt(grek)} grek`,
+        `V = ${fmt(b.vol)} mL = ${fmt(VL)} L`,
+        `N = grek / V = ${fmt(grek)} / ${fmt(VL)} = ${fmt(N)} N`
+      ], 'Perhitungan memakai satuan dasar: gram dan liter.');
+    } else if (nstate.mode === 'm2n') {
+      const N = b.M * b.val;
+      $('n-big').innerHTML = `N = ${fmt(N)} <small>N</small>`;
+      nMsg(`Larutan ${fmt(b.M)} M dengan z = ${fmt(b.val)} sama dengan ${fmt(N)} N.`, 'ok');
+      nSteps([
+        'N = M × z',
+        `N = ${fmt(b.M)} × ${fmt(b.val)} = ${fmt(N)} N`
+      ]);
+    } else {
+      const M = b.N / b.val;
+      $('n-big').innerHTML = `M = ${fmt(M)} <small>M</small>`;
+      nMsg(`Larutan ${fmt(b.N)} N dengan z = ${fmt(b.val)} sama dengan ${fmt(M)} M.`, 'ok');
+      nSteps([
+        'M = N / z',
+        `M = ${fmt(b.N)} / ${fmt(b.val)} = ${fmt(M)} M`
+      ]);
+    }
+  }
+
+  $('n-example').addEventListener('click', () => {
+    // Contoh: 4,9 g H2SO4 dilarutkan hingga 500 mL
+    nstate.mode = 'massa';
+    nstate.values = { ...nEmptyValues(), g: '4,9', mr: '98,08', val: '2', vol: '500' };
+    nstate.units = nDefaultUnits();
+    cSel.value = 'H2SO4';
+    renderNModes(); renderNRows(); ncalc();
+  });
+  $('n-reset').addEventListener('click', () => {
+    nstate.values = nEmptyValues();
+    nstate.units = nDefaultUnits();
+    cSel.value = '';
+    renderNModes(); renderNRows(); ncalc();
+  });
+
+  renderNModes(); renderNRows(); ncalc();
+
+  // ================= TAB =================
+  const PANELS = { dil: ['dil-form', 'dil-result'], nor: ['nor-form', 'nor-result'] };
+  const tabBtns = document.querySelectorAll('[data-tab]');
+  tabBtns.forEach((btn) => btn.addEventListener('click', () => {
+    const t = btn.dataset.tab;
+    Object.keys(PANELS).forEach((k) => PANELS[k].forEach((id) => { $(id).hidden = (k !== t); }));
+    tabBtns.forEach((b) => {
+      const on = b.dataset.tab === t;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+  }));
 })();
 </script>
 </body>
