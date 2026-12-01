@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator Pengenceran Larutan — M₁V₁ = M₂V₂</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0a17;
+    --bg-2: #151028;
+    --panel: #1b1535;
+    --panel-2: #241b47;
+    --line: #3a2d6e;
+    --purple: #a855f7;
+    --purple-d: #7c3aed;
+    --purple-l: #c4b5fd;
+    --green: #39ff88;
+    --green-d: #16a34a;
+    --text: #e9e4ff;
+    --muted: #9a8fc7;
+    --danger: #ff5c8a;
+    --px: 4px;
+    --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+    --font-body: 'VT323', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { image-rendering: pixelated; }
+
+  body {
+    min-height: 100vh;
+    font-family: var(--font-body);
+    font-size: 22px;
+    line-height: 1.25;
+    color: var(--text);
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(rgba(168,85,247,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(168,85,247,.06) 1px, transparent 1px);
+    background-size: 32px 32px;
+    padding: 28px 16px 48px;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* scanline overlay */
+  body::after {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.18) 3px);
+    z-index: 50;
+  }
+
+  .app { width: 100%; max-width: 760px; }
+
+  /* ---------- pixel box helper ---------- */
+  .pbox {
+    background: var(--panel);
+    position: relative;
+    box-shadow:
+      0 calc(var(--px) * -1) 0 0 var(--purple),
+      0 var(--px) 0 0 var(--purple-d),
+      calc(var(--px) * -1) 0 0 0 var(--purple),
+      var(--px) 0 0 0 var(--purple-d),
+      calc(var(--px) * 2) calc(var(--px) * 2) 0 0 rgba(0,0,0,.55);
+    padding: 20px;
+    margin: var(--px);
+  }
+
+  /* ---------- header ---------- */
+  header { text-align: center; margin-bottom: 26px; }
+  .badge {
+    display: inline-block;
+    font-family: var(--font-pixel);
+    font-size: 9px;
+    color: var(--bg);
+    background: var(--green);
+    padding: 6px 10px;
+    margin-bottom: 14px;
+    box-shadow: 4px 4px 0 var(--green-d);
+  }
+  h1 {
+    font-family: var(--font-pixel);
+    font-size: clamp(16px, 4.2vw, 26px);
+    line-height: 1.5;
+    color: var(--purple-l);
+    text-shadow: 3px 3px 0 var(--purple-d), 6px 6px 0 rgba(0,0,0,.5);
+    margin-bottom: 14px;
+  }
+  h1 .g { color: var(--green); text-shadow: 3px 3px 0 var(--green-d), 6px 6px 0 rgba(0,0,0,.5); }
+  .sub { color: var(--muted); font-size: 23px; }
+
+  .formula {
+    font-family: var(--font-pixel);
+    font-size: clamp(12px, 3.2vw, 18px);
+    text-align: center;
+    color: var(--green);
+    background: var(--bg);
+    padding: 16px 10px;
+    margin-bottom: 22px;
+    border: 2px dashed var(--line);
+    text-shadow: 0 0 10px rgba(57,255,136,.55);
+  }
+  .formula sub { font-size: .6em; }
+
+  .label-pixel {
+    font-family: var(--font-pixel);
+    font-size: 10px;
+    color: var(--purple-l);
+    margin-bottom: 12px;
+    display: block;
+    letter-spacing: .5px;
+  }
+  .label-pixel::before { content: "▶ "; color: var(--green); }
+
+  /* ---------- target selector ---------- */
+  .targets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
+  .tbtn {
+    font-family: var(--font-pixel);
+    font-size: 11px;
+    padding: 14px 4px;
+    color: var(--text);
+    background: var(--panel-2);
+    border: none;
+    cursor: pointer;
+    box-shadow: inset -4px -4px 0 #130e2b, inset 4px 4px 0 #3a2d6e;
+    transition: transform .06s;
+  }
+  .tbtn sub { font-size: .65em; }
+  .tbtn:hover { background: #2e2259; }
+  .tbtn:active { transform: translateY(3px); }
+  .tbtn.active {
+    color: var(--bg);
+    background: var(--green);
+    box-shadow: inset -4px -4px 0 var(--green-d), inset 4px 4px 0 #b6ffd3;
+  }
+  .tbtn:focus-visible, .btn:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 3px solid var(--green); outline-offset: 2px;
+  }
+
+  /* ---------- input rows ---------- */
+  .row {
+    display: grid;
+    grid-template-columns: 56px 1fr 96px;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .row .var {
+    font-family: var(--font-pixel);
+    font-size: 15px;
+    color: var(--purple-l);
+    text-align: center;
+  }
+  .row .var sub { font-size: .6em; }
+  .row .desc { grid-column: 2 / 4; color: var(--muted); font-size: 19px; margin-bottom: -6px; margin-top: -2px; }
+  .row.is-target .var { color: var(--green); }
+  .row.is-target .desc { color: var(--green); }
+
+  input[type="text"], select {
+    font-family: var(--font-body);
+    font-size: 26px;
+    color: var(--text);
+    background: var(--bg);
+    border: none;
+    padding: 8px 12px;
+    width: 100%;
+    box-shadow: inset 4px 4px 0 #05030c, inset -4px -4px 0 var(--line);
+  }
+  input[type="text"]::placeholder { color: #5b4f8a; }
+  input[readonly] {
+    color: var(--green);
+    text-shadow: 0 0 8px rgba(57,255,136,.6);
+    background: #07140e;
+    box-shadow: inset 4px 4px 0 #020805, inset -4px -4px 0 var(--green-d);
+  }
+  select { cursor: pointer; appearance: none; padding-right: 8px; }
+
+  /* ---------- buttons ---------- */
+  .actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--font-pixel);
+    font-size: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    border: none;
+    color: var(--text);
+    background: var(--purple-d);
+    box-shadow: inset -4px -4px 0 #4c1d95, inset 4px 4px 0 var(--purple);
+    transition: transform .06s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: translateY(3px); }
+  .btn.alt { background: var(--panel-2); box-shadow: inset -4px -4px 0 #130e2b, inset 4px 4px 0 #3a2d6e; }
+
+  /* ---------- result ---------- */
+  .result-box { margin-top: 26px; }
+  .big {
+    font-family: var(--font-pixel);
+    font-size: clamp(14px, 4vw, 22px);
+    line-height: 1.6;
+    color: var(--green);
+    text-shadow: 0 0 14px rgba(57,255,136,.6), 3px 3px 0 var(--green-d);
+    word-break: break-word;
+    min-height: 40px;
+  }
+  .big small { color: var(--purple-l); font-size: .6em; text-shadow: none; }
+  .msg {
+    margin-top: 12px;
+    padding: 10px 12px;
+    font-size: 22px;
+    border-left: 6px solid var(--purple);
+    background: rgba(168,85,247,.12);
+    color: var(--purple-l);
+  }
+  .msg.err { border-color: var(--danger); background: rgba(255,92,138,.12); color: #ffb3c8; }
+  .msg.warn { border-color: #ffd166; background: rgba(255,209,102,.1); color: #ffe39a; }
+  .msg.ok { border-color: var(--green); background: rgba(57,255,136,.08); color: #b6ffd3; }
+
+  .steps { margin-top: 18px; }
+  .steps div { margin-bottom: 8px; color: var(--text); word-break: break-word; }
+  .steps .k { color: var(--green); font-family: var(--font-pixel); font-size: 10px; margin-right: 8px; }
+
+  /* ---------- beaker ---------- */
+  .viz { margin-top: 22px; }
+  .tank {
+    height: 38px;
+    background: var(--bg);
+    display: flex;
+    box-shadow: inset 4px 4px 0 #05030c, inset -4px -4px 0 var(--line);
+    padding: 4px;
+    overflow: hidden;
+  }
+  .seg { height: 100%; transition: width .45s steps(10); }
+  .seg.stock { background: repeating-linear-gradient(90deg, var(--green) 0 12px, #26d36d 12px 16px); }
+  .seg.solv  { background: repeating-linear-gradient(90deg, var(--purple) 0 12px, #8b3fe0 12px 16px); }
+  .legend { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 21px; flex-wrap: wrap; }
+  .legend .s::before, .legend .p::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; }
+  .legend .s { color: var(--green); } .legend .s::before { background: var(--green); }
+  .legend .p { color: var(--purple-l); } .legend .p::before { background: var(--purple); }
+
+  footer { text-align: center; color: var(--muted); font-size: 19px; margin-top: 26px; }
+
+  @media (max-width: 520px) {
+    body { font-size: 20px; padding: 18px 10px 40px; }
+    .row { grid-template-columns: 44px 1fr 84px; gap: 8px; }
+    .tbtn { font-size: 9px; }
+    .pbox { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <header>
+    <span class="badge">LAB LEVEL 01</span>
+    <h1>KALKULATOR<br><span class="g">PENGENCERAN</span> LARUTAN</h1>
+    <p class="sub">Pilih variabel yang ingin dicari, isi sisanya, dan hasil muncul otomatis.</p>
+  </header>
+
+  <section class="pbox">
+    <div class="formula">M<sub>1</sub> × V<sub>1</sub> = M<sub>2</sub> × V<sub>2</sub></div>
+
+    <span class="label-pixel">CARI VARIABEL</span>
+    <div class="targets" id="targets" role="group" aria-label="Pilih variabel yang dicari"></div>
+
+    <span class="label-pixel">MASUKKAN DATA</span>
+    <div id="rows"></div>
+
+    <div class="actions">
+      <button class="btn" id="btn-example" type="button">CONTOH</button>
+      <button class="btn alt" id="btn-reset" type="button">RESET</button>
+    </div>
+  </section>
+
+  <section class="pbox result-box" aria-live="polite">
+    <span class="label-pixel">HASIL</span>
+    <div class="big" id="big">—</div>
+    <div id="msg"></div>
+    <div class="steps" id="steps"></div>
+
+    <div class="viz" id="viz" hidden>
+      <span class="label-pixel">KOMPOSISI LARUTAN AKHIR</span>
+      <div class="tank">
+        <div class="seg stock" id="seg-stock" style="width:0%"></div>
+        <div class="seg solv" id="seg-solv" style="width:0%"></div>
+      </div>
+      <div class="legend">
+        <span class="s" id="lg-stock"></span>
+        <span class="p" id="lg-solv"></span>
+      </div>
+    </div>
+  </section>
+
+  <footer>M = molaritas (mol/L) &nbsp;•&nbsp; 1 = larutan stok &nbsp;•&nbsp; 2 = larutan hasil pengenceran</footer>
+</main>
+
+<script>
+(() => {
+  // Data variabel
+  const FIELDS = {
+    M1: { sym: 'M<sub>1</sub>', name: 'Molaritas larutan stok',        kind: 'm' },
+    V1: { sym: 'V<sub>1</sub>', name: 'Volume larutan stok',           kind: 'v' },
+    M2: { sym: 'M<sub>2</sub>', name: 'Molaritas larutan hasil',       kind: 'm' },
+    V2: { sym: 'V<sub>2</sub>', name: 'Volume larutan hasil (total)',  kind: 'v' }
+  };
+  // Faktor konversi ke satuan dasar: M (mol/L) dan mL
+  const UNITS = {
+    m: { M: 1, mM: 1e-3 },
+    v: { mL: 1, L: 1000, 'µL': 1e-3 }
+  };
+  const ORDER = ['M1', 'V1', 'M2', 'V2'];
+
+  const state = {
+    target: 'V1',
+    values: { M1: '', V1: '', M2: '', V2: '' },
+    units:  { M1: 'M', V1: 'mL', M2: 'M', V2: 'mL' }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const targetsEl = $('targets'), rowsEl = $('rows');
+
+  // ---------- util ----------
+  function parse(str) {
+    if (str == null) return NaN;
+    const s = String(str).trim().replace(/\s/g, '').replace(',', '.');
+    if (s === '' || !/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return NaN;
+    return parseFloat(s);
+  }
+  function fmt(n) {
+    if (!isFinite(n)) return '—';
+    if (n === 0) return '0';
+    const abs = Math.abs(n);
+    if (abs >= 1e7 || abs < 1e-4) return n.toExponential(4).replace('.', ',').replace(/,?0+e/, 'e');
+    let s = Number(n.toPrecision(6)).toString();
+    const [i, d] = s.split('.');
+    const ip = i.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return d ? ip + ',' + d : ip;
+  }
+  const toBase = (key, val) => val * UNITS[FIELDS[key].kind][state.units[key]];
+  const fromBase = (key, val) => val / UNITS[FIELDS[key].kind][state.units[key]];
+
+  // ---------- render ----------
+  function renderTargets() {
+    targetsEl.innerHTML = '';
+    ORDER.forEach((k) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tbtn' + (k === state.target ? ' active' : '');
+      b.innerHTML = FIELDS[k].sym;
+      b.setAttribute('aria-pressed', k === state.target);
+      b.addEventListener('click', () => { state.target = k; renderTargets(); renderRows(); calc(); });
+      targetsEl.appendChild(b);
+    });
+  }
+
+  function renderRows() {
+    rowsEl.innerHTML = '';
+    ORDER.forEach((k) => {
+      const f = FIELDS[k];
+      const isT = k === state.target;
+      const row = document.createElement('div');
+      row.className = 'row' + (isT ? ' is-target' : '');
+
+      const v = document.createElement('div');
+      v.className = 'var'; v.innerHTML = f.sym;
+
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
+      inp.autocomplete = 'off';
+      inp.id = 'in-' + k;
+      inp.setAttribute('aria-label', f.name);
+      if (isT) { inp.readOnly = true; inp.placeholder = '?'; inp.value = ''; }
+      else { inp.placeholder = '0'; inp.value = state.values[k]; }
+      inp.addEventListener('input', () => { state.values[k] = inp.value; calc(); });
+
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', 'Satuan ' + f.name);
+      Object.keys(UNITS[f.kind]).forEach((u) => {
+        const o = document.createElement('option');
+        o.value = u; o.textContent = u;
+        if (u === state.units[k]) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', () => { state.units[k] = sel.value; calc(); });
+
+      const d = document.createElement('div');
+      d.className = 'desc'; d.textContent = (isT ? '★ DICARI: ' : '') + f.name;
+
+      row.append(v, inp, sel, d);
+      rowsEl.appendChild(row);
+    });
+  }
+
+  // ---------- hitung ----------
+  function setMsg(text, cls) {
+    $('msg').innerHTML = text ? `<div class="msg ${cls || ''}">${text}</div>` : '';
+  }
+
+  function calc() {
+    const t = state.target;
+    const others = ORDER.filter((k) => k !== t);
+    const base = {};
+    let missing = false, invalid = false;
+
+    others.forEach((k) => {
+      const raw = state.values[k];
+      if (String(raw).trim() === '') { missing = true; return; }
+      const n = parse(raw);
+      if (isNaN(n) || n <= 0) { invalid = true; return; }
+      base[k] = toBase(k, n);
+    });
+
+    const out = $('in-' + t);
+    $('steps').innerHTML = '';
+    $('viz').hidden = true;
+
+    if (invalid) {
+      out.value = ''; $('big').textContent = '—';
+      setMsg('Nilai harus berupa angka positif (contoh: 0,5 atau 12).', 'err');
+      return;
+    }
+    if (missing) {
+      out.value = ''; $('big').textContent = '—';
+      setMsg('Isi ketiga variabel lain untuk melihat hasil.', '');
+      return;
+    }
+
+    // M1V1 = M2V2
+    let r;
+    if (t === 'M1') r = (base.M2 * base.V2) / base.V1;
+    if (t === 'V1') r = (base.M2 * base.V2) / base.M1;
+    if (t === 'M2') r = (base.M1 * base.V1) / base.V2;
+    if (t === 'V2') r = (base.M1 * base.V1) / base.M2;
+    base[t] = r;
+
+    const shown = fromBase(t, r);
+    out.value = fmt(shown);
+    $('big').innerHTML = `${FIELDS[t].sym} = ${fmt(shown)} <small>${state.units[t]}</small>`;
+
+    // langkah
+    const eq = {
+      M1: ['M<sub>1</sub> = (M<sub>2</sub> × V<sub>2</sub>) / V<sub>1</sub>', `(${fmt(base.M2)} × ${fmt(base.V2)}) / ${fmt(base.V1)}`],
+      V1: ['V<sub>1</sub> = (M<sub>2</sub> × V<sub>2</sub>) / M<sub>1</sub>', `(${fmt(base.M2)} × ${fmt(base.V2)}) / ${fmt(base.M1)}`],
+      M2: ['M<sub>2</sub> = (M<sub>1</sub> × V<sub>1</sub>) / V<sub>2</sub>', `(${fmt(base.M1)} × ${fmt(base.V1)}) / ${fmt(base.V2)}`],
+      V2: ['V<sub>2</sub> = (M<sub>1</sub> × V<sub>1</sub>) / M<sub>2</sub>', `(${fmt(base.M1)} × ${fmt(base.V1)}) / ${fmt(base.M2)}`]
+    }[t];
+    const unitBase = FIELDS[t].kind === 'm' ? 'M' : 'mL';
+    $('steps').innerHTML =
+      `<div><span class="k">1</span>${eq[0]}</div>` +
+      `<div><span class="k">2</span>${eq[0].split('=')[0]}= ${eq[1]}</div>` +
+      `<div><span class="k">3</span>${eq[0].split('=')[0]}= ${fmt(r)} ${unitBase}</div>` +
+      `<div style="color:var(--muted);font-size:19px">Perhitungan memakai satuan dasar: M dan mL.</div>`;
+
+    // peringatan + visual
+    const { M1, V1, M2, V2 } = base;
+    const isDilution = M2 <= M1 * (1 + 1e-12) && V2 >= V1 * (1 - 1e-12);
+
+    if (M2 > M1 * (1 + 1e-12)) {
+      setMsg('Peringatan: M<sub>2</sub> lebih besar dari M<sub>1</sub>. Itu pemekatan, bukan pengenceran. Cek lagi datamu.', 'warn');
+    } else if (V2 < V1 * (1 - 1e-12)) {
+      setMsg('Peringatan: V<sub>2</sub> lebih kecil dari V<sub>1</sub>. Volume akhir harus ≥ volume stok.', 'warn');
+    } else {
+      const factor = M1 / M2;
+      const solvent = V2 - V1;
+      setMsg(
+        `Faktor pengenceran: <b>${fmt(factor)}×</b>. Ambil <b>${fmt(V1)} mL</b> larutan stok, lalu tambahkan pelarut hingga total <b>${fmt(V2)} mL</b> (± ${fmt(solvent)} mL pelarut).`,
+        'ok'
+      );
+    }
+
+    if (isDilution && V2 > 0) {
+      const pct = Math.min(100, (V1 / V2) * 100);
+      $('seg-stock').style.width = pct + '%';
+      $('seg-solv').style.width = (100 - pct) + '%';
+      $('lg-stock').textContent = `Stok: ${fmt(V1)} mL (${fmt(pct)}%)`;
+      $('lg-solv').textContent = `Pelarut: ${fmt(V2 - V1)} mL (${fmt(100 - pct)}%)`;
+      $('viz').hidden = false;
+    }
+  }
+
+  // ---------- tombol ----------
+  $('btn-example').addEventListener('click', () => {
+    // Contoh: encerkan HCl 12 M menjadi 1 M sebanyak 100 mL
+    state.target = 'V1';
+    state.values = { M1: '12', V1: '', M2: '1', V2: '100' };
+    state.units  = { M1: 'M', V1: 'mL', M2: 'M', V2: 'mL' };
+    renderTargets(); renderRows(); calc();
+  });
+  $('btn-reset').addEventListener('click', () => {
+    state.values = { M1: '', V1: '', M2: '', V2: '' };
+    state.units  = { M1: 'M', V1: 'mL', M2: 'M', V2: 'mL' };
+    renderTargets(); renderRows(); calc();
+  });
+
+  renderTargets(); renderRows(); calc();
+})();
+</script>
+</body>
+</html>
